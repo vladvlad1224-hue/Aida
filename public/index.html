@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кто меня знает?</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#11152b;--panel:#202747;--muted:#aeb6d5;--accent:#8d76ff;--line:#343d64}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:16px system-ui,-apple-system,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px 96px}.brand{display:flex;align-items:center;gap:12px;margin:6px 0 28px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#9b7cff,#536dff);display:grid;place-items:center;font-size:23px}
+h1{font-size:27px;margin:0 0 8px}h2{font-size:20px;margin:22px 0 12px}.muted{color:var(--muted);font-size:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}
+button,.btn{border:0;border-radius:14px;padding:14px 16px;background:var(--accent);color:white;font-weight:700;font-size:15px;width:100%;margin-top:10px;cursor:pointer}
+button.secondary{background:#333d65}input{width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:#151c38;color:#fff;font-size:16px;margin:7px 0 13px}
+.option{display:block;text-align:left;background:#30395e;border:1px solid #46517e;margin:8px 0;padding:13px;border-radius:12px;font-weight:500}.option.selected{border-color:#a28fff;background:#4b4083}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.hidden{display:none}.pill{font-size:11px;background:#3d356d;color:#d9d0ff;padding:5px 9px;border-radius:20px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#171d38;border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:8px 5px calc(8px + env(safe-area-inset-bottom))}
+nav button{width:auto;flex:1;background:transparent;color:var(--muted);font-size:12px;margin:0;padding:9px 3px}nav button.active{color:#c8bcff;background:#302958}
+.rank{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rank strong{margin-left:auto}
+</style></head>
+<body><main>
+<div class="brand"><div class="logo">🧠</div><div><b>КТО МЕНЯ ЗНАЕТ?</b><div class="muted">Твой круг. Твои правила.</div></div></div>
+<section id="home"><h1>Привет! 👋</h1><p class="muted">Проверь, кто из друзей знает тебя лучше всех.</p>
+<div class="card"><span class="pill">ТВОЙ ТЕСТ</span><h2 id="myTitle">Создай свой первый тест</h2><p class="muted">15 вопросов · Именные результаты · Личный рейтинг</p><button onclick="show('create')">＋ Создать свой тест</button></div>
+<div class="card"><h2>У тебя есть ссылка друга?</h2><input id="friendLink" placeholder="Вставь ссылку или ID теста"><button class="secondary" onclick="openFriend()">Пройти тест друга</button></div></section>
+<section id="create" class="hidden"><h1>Создать тест</h1><p class="muted">Имя будет подставляться в формулировки вопросов.</p>
+<label class="muted">Твоё имя или прозвище</label><input id="ownerName" placeholder="Например, Арнольд">
+<label class="muted">Название теста</label><input id="testTitle" placeholder="Кто лучше знает меня?">
+<div id="keyQuestions"></div><button onclick="createTest()">Сохранить ответы и создать ссылку</button><div id="createResult"></div></section>
+<section id="quiz" class="hidden"><h1 id="quizTitle">Тест</h1><p class="muted" id="quizSub"></p><div id="quizQuestions"></div><button onclick="submitQuiz()">Завершить тест</button><div id="quizResult"></div></section>
+<section id="ranking" class="hidden"><h1>Рейтинг</h1><p class="muted">Выбери тест, чтобы посмотреть его отдельный рейтинг.</p><input id="rankingId" placeholder="ID теста"><button onclick="loadRanking()">Показать рейтинг</button><div id="rankingList"></div></section>
+<section id="profile" class="hidden"><h1>Профиль</h1><div class="card"><p class="muted">В Telegram здесь будет отображаться имя твоего профиля. Каждый тест и рейтинг принадлежат своему создателю.</p></div></section>
+</main><nav><button class="active" onclick="show('home',this)">⌂<br>Главная</button><button onclick="show('create',this)">＋<br>Создать</button><button onclick="show('ranking',this)">🏆<br>Рейтинг</button><button onclick="show('profile',this)">☺<br>Профиль</button></nav>
+<script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const headers=()=>({'Content-Type':'application/json','x-telegram-init-data':tg?.initData||''});
+let questions=[],activeTest=null,answers=[];
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...headers(),...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка');return d}
+function show(id,btn){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active')}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadQuestions(){questions=await api('/api/questions');renderKeyQuestions()}
+function renderKeyQuestions(){document.getElementById('keyQuestions').innerHTML='<h2>Выбери правильные ответы</h2>'+questions.map((q,i)=>`<div class="card"><b>${i+1}. ${escapeHtml(q.question)}</b>${q.options.map((o,j)=>`<button class="option" data-q="${q.id}" data-a="${j}" onclick="pickKey(this)">${escapeHtml(o)}</button>`).join('')}</div>`).join('')}
+function pickKey(el){el.parentElement.querySelectorAll('.option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
+async function createTest(){try{const name=document.getElementById('ownerName').value.trim(),title=document.getElementById('testTitle').value.trim();const answers=questions.map(q=>{const el=document.querySelector(`[data-q="${q.id}"].selected`);return {questionId:q.id,answerIndex:el?Number(el.dataset.a):-1}});const d=await api('/api/tests',{method:'POST',body:JSON.stringify({name,title,answers})});const url=location.origin+d.sharePath;document.getElementById('createResult').innerHTML=`<div class="card"><b>Тест создан!</b><p class="muted">${escapeHtml(url)}</p><button onclick="navigator.clipboard.writeText('${url}')">Скопировать ссылку</button></div>`;document.getElementById('myTitle').textContent=title;document.getElementById('rankingId').value=d.testId}catch(e){alert(e.message)}}
+async function openFriend(){let v=document.getElementById('friendLink').value.trim();let id=v.includes('test=')?new URL(v).searchParams.get('test'):v;if(!id)return alert('Вставь ссылку или ID теста');await startQuiz(id)}
+async function startQuiz(id){try{const d=await api('/api/tests/'+encodeURIComponent(id));activeTest=id;answers=[];document.getElementById('quizTitle').textContent=d.test.title;document.getElementById('quizSub').textContent='Тест от '+d.test.owner_name;document.getElementById('quizQuestions').innerHTML=d.questions.map((q,i)=>`<div class="card"><b>${i+1}. ${escapeHtml(q.question)}</b>${q.options.map((o,j)=>`<button class="option" data-quiz-q="${q.id}" data-quiz-a="${j}" onclick="pickAnswer(this)">${escapeHtml(o)}</button>`).join('')}</div>`).join('');document.getElementById('quizResult').innerHTML='';show('quiz')}catch(e){alert(e.message)}}
+function pickAnswer(el){el.parentElement.querySelectorAll('.option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
+async function submitQuiz(){try{const ans=questions.map(q=>{const el=document.querySelector(`[data-quiz-q="${q.id}"].selected`);return {questionId:q.id,answerIndex:el?Number(el.dataset.quizA):-1}});if(ans.some(a=>a.answerIndex<0))return alert('Ответь на все вопросы');const d=await api('/api/tests/'+activeTest+'/submit',{method:'POST',body:JSON.stringify({answers:ans})});document.getElementById('quizResult').innerHTML=`<div class="card"><h2>Твой результат: ${d.score}/${d.total}</h2><p>Текущее место: ${d.rank}</p><p class="muted">Рейтинг может измениться, когда тест пройдут другие друзья.</p></div>`}catch(e){alert(e.message)}}
+async function loadRanking(){try{const id=document.getElementById('rankingId').value.trim();const d=await api('/api/tests/'+id+'/ranking');document.getElementById('rankingList').innerHTML=d.ranking.length?d.ranking.map((r,i)=>`<div class="rank"><span>${['🥇','🥈','🥉'][i]||i+1}</span>${escapeHtml(r.name)}<strong>${r.score}/15</strong></div>`).join(''):'<p class="muted">Пока никто не прошёл этот тест.</p>'}catch(e){alert(e.message)}}
+(async()=>{try{await loadQuestions();const id=new URLSearchParams(location.search).get('test');if(id)startQuiz(id)}catch(e){console.error(e)}})();
+</script></body></html>
