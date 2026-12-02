@@ -53,7 +53,7 @@ app.post("/api/tests",(req,res)=>{
     return res.status(400).json({error:"Некорректный ответ."});
   const id=crypto.randomBytes(6).toString("hex");
   db.prepare("INSERT INTO tests VALUES(?,?,?,?,?)").run(id,u.id,ownerName.trim(),JSON.stringify(answers),new Date().toISOString());
-  res.json({id,shareUrl:`${WEB_APP_URL}/?test=${id}`});
+  res.json({id,shareUrl:`https://t.me/aida_game_bot?startapp=test_${id}`});
 });
 app.get("/api/tests/:id",(req,res)=>{
  const t=db.prepare("SELECT id,owner_name FROM tests WHERE id=?").get(req.params.id);
